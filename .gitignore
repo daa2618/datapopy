@@ -3,3 +3,7 @@
 notebooks
 data
 
+*.pyc
+*.pyc
+CLAUDE.md
+AGENT_LOGGING_PROTOCOL.md

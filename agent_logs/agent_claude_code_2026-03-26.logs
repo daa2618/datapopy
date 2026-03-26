@@ -1,0 +1,218 @@
+# [SESSION START] 2026-03-26 - Conversation ID: session_2026-03-26_logging_setup
+
+---
+
+## [2026-03-26 20:35:15 UTC] Session Start / Preflight
+
+### Context
+- Agent was asked to read and store the AGENT_LOGGING_PROTOCOL.md to project memory and adhere to it going forward.
+- Files involved: AGENT_LOGGING_PROTOCOL.md, memory system files.
+
+### Action Taken
+- Read AGENT_LOGGING_PROTOCOL.md from repository root.
+- Stored protocol summary as a feedback memory in `.claude/projects/.../memory/feedback_agent_logging_protocol.md`.
+- Created MEMORY.md index with pointer to the protocol memory.
+- Created `agent_logs/` directory (with user permission).
+- Created today's log file: `agent_claude_code_2026-03-26.logs`.
+- Wrote this session start entry.
+
+### Outcome
+- Success. Logging infrastructure is now in place and protocol is stored in persistent memory.
+
+### Bugs / Errors Encountered
+N/A
+
+### Fix or Mitigation
+N/A
+
+### Pitfalls & Future Risks
+- If agent_logs/ is not in .gitignore, logs will be committed to the repo. User should decide if that's desired.
+
+### Best Practices & Lessons Learned
+- Always check for agent_logs/ existence at session start before any work.
+- Protocol memory ensures future sessions also comply.
+
+### New Technologies / Tools Used
+N/A
+
+### Follow-ups / TODOs
+- Consider adding agent_logs/ to .gitignore if logs should not be version-controlled.
+- INDEX.md will be created/updated at session end.
+
+---
+
+---
+
+## [2026-03-26 20:36:00 UTC] Created CLAUDE.md for Repository
+
+### Context
+- User ran `/init` command requesting a CLAUDE.md file for future Claude Code instances.
+- Required full codebase analysis to document architecture, commands, and key patterns.
+
+### Action Taken
+- Explored entire codebase: pyproject.toml, README.md, all source files in data_police_uk/, utils/, config files.
+- Checked for existing CLAUDE.md, .cursorrules, .cursor/rules/, .github/copilot-instructions.md (none found).
+- Created CLAUDE.md at repository root with: project overview, dev commands (install, format, lint, test), class hierarchy, utility module summaries, key patterns, and agent logging protocol reference.
+
+### Outcome
+- Success. CLAUDE.md created at `/Users/dev/python_docs/personal/datapopy/CLAUDE.md`.
+
+### Bugs / Errors Encountered
+N/A
+
+### Fix or Mitigation
+N/A
+
+### Pitfalls & Future Risks
+- CLAUDE.md should be updated if class hierarchy or architecture changes significantly.
+- No test suite exists yet; the test command section should be updated when tests are added.
+
+### Best Practices & Lessons Learned
+- Focus on architecture that requires reading multiple files to understand; avoid listing what's easily discoverable.
+- Reference the Agent Logging Protocol in CLAUDE.md so future agents are aware.
+
+### New Technologies / Tools Used
+N/A
+
+### Follow-ups / TODOs
+- Update CLAUDE.md when test suite is created.
+- Update CLAUDE.md if new major modules or classes are added.
+
+---
+
+---
+
+## [2026-03-26 20:37:00 UTC] Fixed pyproject.toml — Modernized to PEP 621 Standard
+
+### Context
+- `poetry install` failed with: "No file/folder found for package datapopy" because the package directory is `data_police_uk`, not `datapopy`.
+- pyproject.toml used deprecated `[tool.poetry]` metadata fields (Poetry v1 style) and pinned all transitive dependencies as direct dependencies.
+
+### Action Taken
+- Added `packages = [{include = "data_police_uk"}]` under `[tool.poetry]` to map the correct package directory.
+- Migrated metadata from deprecated `[tool.poetry]` fields to PEP 621 `[project]` table (`name`, `version`, `description`, `authors`, `license`, `readme`, `keywords`, `requires-python`, `dependencies`, `urls`).
+- Replaced 33 exact-pinned dependencies (including transitive deps like `h11`, `soupsieve`, `trio`, `wsproto`, `six`, etc.) with 12 direct dependencies using compatible version ranges.
+- Removed packages that are transitive dependencies only: `attrs`, `bs4`, `certifi`, `charset-normalizer`, `click`, `h11`, `idna`, `joblib`, `outcome`, `packaging`, `pip`, `pyogrio`, `PySocks`, `python-dateutil`, `pytz`, `regex`, `setuptools`, `six`, `sniffio`, `sortedcontainers`, `soupsieve`, `trio`, `trio-websocket`, `typing_extensions`, `tzdata`, `urllib3`, `websocket-client`, `wsproto`.
+- Ran `poetry lock` to regenerate lock file.
+- Ran `poetry check` — "All set!"
+- Ran `poetry install` — successfully installed `datapopy (0.1.0)`.
+- Files modified: `pyproject.toml`. Files generated: `poetry.lock` (regenerated).
+
+### Outcome
+- Success. Package installs correctly, no warnings, Poetry v2 compliant.
+
+### Bugs / Errors Encountered
+- Original error: "The current project could not be installed: No file/folder found for package datapopy"
+- Poetry v2 warnings about deprecated `[tool.poetry]` metadata fields.
+
+### Fix or Mitigation
+- Root cause: Poetry looks for a directory matching the package name (`datapopy/`) but the actual package is `data_police_uk/`. The `packages` directive resolves this.
+- Migrating to `[project]` table eliminates all deprecation warnings.
+- Moving transitive deps out of direct dependencies lets Poetry resolve them via the lock file, which is the correct approach.
+
+### Pitfalls & Future Risks
+- If new direct dependencies are needed, add them to `[project.dependencies]`, not as pinned transitive deps.
+- The `requirements.txt` file is now out of sync with pyproject.toml — consider regenerating it or removing it if Poetry is the sole dependency manager.
+
+### Best Practices & Lessons Learned
+- Only list direct dependencies in pyproject.toml; let the lock file handle transitive pins.
+- Use PEP 621 `[project]` table for Poetry v2 compatibility.
+
+### New Technologies / Tools Used
+N/A
+
+### Follow-ups / TODOs
+- Decide whether to keep or regenerate `requirements.txt` to match the new pyproject.toml.
+
+---
+
+---
+
+## [2026-03-26 20:45:00 UTC] Datapopy v2 Implementation — Phases 1–4
+
+### Context
+- User requested a full v2 overhaul: production-ready, modern Python, async, CLI, Pydantic models, caching, rate limiting, new API endpoints, backward compatibility.
+- Plan approved at `/Users/dev/.claude/plans/witty-drifting-marshmallow.md`.
+
+### Action Taken
+
+**Phase 1 — Foundation:**
+- Created `exceptions.py` — full exception hierarchy (DatapopyError, APIError, NotFoundError, RateLimitError, ValidationError, ForceNotFoundError, NeighbourhoodNotFoundError, CacheError, DatapopyTimeoutError)
+- Created `_validation.py` — lat/lng, date, bounding_box, force_id validators
+- Created `_rate_limiter.py` — sync + async token-bucket rate limiter
+- Created `models/` — 6 Pydantic v2 model files (force, crime, neighbourhood, stop_search, availability, location) with `__init__.py` re-exports
+- Created `cache.py` — SQLite-backed disk cache with TTL, zlib compression, SHA256 keys
+- Created `http.py` — HTTPTransport (sync) + AsyncHTTPTransport via httpx with retries, timeouts, rate limiting, cache integration
+- Created `_fuzzy.py` — extracted Snowball stemmer + SequenceMatcher from `utils/strings_and_lists.py`
+- Updated `pyproject.toml` — replaced heavy deps with lightweight core (httpx, pydantic, click), moved geo/scraping/fuzzy to extras
+
+**Phase 2 — Sync Client:**
+- Created `_base.py` — shared `build_location_params()` helper
+- Created `client.py` — `PoliceClient` with 4 namespaces: `forces`, `crimes`, `neighbourhoods`, `stop_search` + `availability()` method
+- Created `geo.py` — boundary_to_polygon, boundaries_to_geodataframe, point_in_boundary, crimes_to_geodataframe
+- Updated `__init__.py` — re-exports PoliceClient, AsyncPoliceClient, all exceptions
+
+**Phase 3 — Async + Compat:**
+- Created `async_client.py` — `AsyncPoliceClient` mirroring sync client
+- Created `_compat.py` — v1 wrapper classes (DataPoliceUK, DataForForce, CrimesData, Neighborhoods, StopAndSearches) with deprecation warnings, raw dict returns
+- Preserved all v1 method signatures, property names (ALL_CAPS), default London coords, NeighborhoodNotFound alias
+
+**Phase 4 — CLI + Scraping:**
+- Created `cli/main.py` — Click CLI with commands: forces (list/get/officers), crimes (street/categories/last-updated), neighbourhoods (list/get/boundary), stop-search (by-area/by-force), availability, cache (clear)
+- Output formats: --output json|csv|table, --no-cache flag
+- Created `scraping/__init__.py` placeholder
+- Created `py.typed` PEP 561 marker
+
+**Tests (83 total, all passing):**
+- `tests/test_validation.py` — 13 tests
+- `tests/test_cache.py` — 10 tests
+- `tests/test_models.py` — 11 tests
+- `tests/test_rate_limiter.py` — 3 tests
+- `tests/test_client.py` — 15 tests (with httpx mocking + cache verification)
+- `tests/test_async_client.py` — 3 tests
+- `tests/test_compat.py` — 8 tests (deprecation warnings, raw dict returns, alias)
+- `tests/test_cli.py` — 9 tests (Click CliRunner, json/csv/table output)
+
+**Files created:** 26 new files
+**Files modified:** pyproject.toml, __init__.py
+
+### Outcome
+- Success. All 83 tests pass. Package installs and CLI works.
+
+### Bugs / Errors Encountered
+- Poetry self-referencing extras (`datapopy[geo,scraping,fuzzy]`) not allowed — expanded deps inline in `all` group.
+- pytest-httpx strict mode caused teardown errors when mock responses went unused (caching). Fixed by disabling cache in compat tests.
+- pytest-asyncio required `asyncio_mode = "auto"` in pyproject.toml and non-async fixtures.
+
+### Fix or Mitigation
+- Self-referencing extras: listed deps directly in `all` group instead.
+- Compat test caching: patched internal client to use `cache=False`.
+- Async tests: used sync fixture returning AsyncPoliceClient with `cache=False`, added manual `await close()`.
+
+### Pitfalls & Future Risks
+- The v1 `datapopy.py` file still exists with old code — Phase 3 compat layer is in `_compat.py`, the original file should be replaced with a thin shim that imports from `_compat` in a future step.
+- Scraping module is a placeholder — needs the actual refactored code from `soup_datapopy.py`.
+- NLTK is optional; if not installed, fuzzy matching falls back to substring matching (not stemmed).
+
+### Best Practices & Lessons Learned
+- Namespace-based client design (client.forces.list()) is more discoverable than inheritance hierarchies.
+- httpx for both sync and async avoids maintaining two HTTP backends.
+- Pydantic v2 models with `.model_dump()` enable backward compat (return raw dicts in compat layer).
+- SQLite cache is zero-dependency and thread-safe — good default.
+
+### New Technologies / Tools Used
+- httpx 0.27 — HTTP client (sync + async)
+- pydantic 2.12 — response models
+- click 8.2 — CLI framework
+- pytest-httpx 0.34 — httpx mocking
+- pytest-asyncio 0.24 — async test support
+
+### Follow-ups / TODOs
+- Phase 5: Replace `datapopy.py` with thin compat shim (import from `_compat`)
+- Phase 5: Refactor `soup_datapopy.py` into `scraping/downloads.py`
+- Phase 5: Add mypy validation, docstrings, README rewrite
+- Phase 5: GitHub Actions CI, PyPI release prep
+- Consider removing `requirements.txt` (obsoleted by pyproject.toml)
+- Move utils/ modules to scraping/ (soup.py, selenium_imports.py, extract_zip_file.py, dataset.py)
+
+---
