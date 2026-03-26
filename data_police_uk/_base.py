@@ -8,7 +8,6 @@ from data_police_uk._validation import (
     validate_bounding_box,
     validate_coords,
     validate_date,
-    validate_force_id,
 )
 
 

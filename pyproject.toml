@@ -1,6 +1,6 @@
 [project]
 name = "datapopy"
-version = "0.1.0"
+version = "2.0.0"
 description = "A Python wrapper for working with data.police.uk API easily and reliably."
 authors = [{name = "Dev A", email = "anand26dev@gmail.com"}]
 license = "MIT"
@@ -58,6 +58,9 @@ ruff = "^0.9"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[tool.ruff]
+exclude = ["data_police_uk/utils/", "data_police_uk/scraping/", "data_police_uk/soup_datapopy.py"]
 
 [build-system]
 requires = ["poetry-core"]

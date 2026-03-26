@@ -166,4 +166,9 @@ class TestNeighborhoodNotFoundAlias:
         from data_police_uk._compat import NeighborhoodNotFound
         from data_police_uk.exceptions import NeighbourhoodNotFoundError
 
+        # NeighborhoodNotFound should be the same class
         assert NeighborhoodNotFound is NeighbourhoodNotFoundError
+
+    def test_importable_from_datapopy(self):
+        from data_police_uk.datapopy import NeighborhoodNotFound
+        assert NeighborhoodNotFound is not None

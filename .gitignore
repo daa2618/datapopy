@@ -7,3 +7,5 @@ data
 *.pyc
 CLAUDE.md
 AGENT_LOGGING_PROTOCOL.md
+*.pyc
+data_police_uk/__pycache__/datapopy.cpython-312.pyc

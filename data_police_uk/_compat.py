@@ -332,11 +332,7 @@ class StopAndSearches(_CompatBase):
         return _to_dicts(results) if results else None
 
 
-# v1 exception alias
-NeighborhoodNotFound = NeighbourhoodNotFoundError = None
+# v1 exception alias — import here to avoid circular at module top
+from data_police_uk.exceptions import NeighbourhoodNotFoundError as _NNFError  # noqa: E402
 
-# Import here to avoid circular; these are the v2 exceptions
-from data_police_uk.exceptions import NeighbourhoodNotFoundError  # noqa: E402
-
-# Alias for the v1 spelling
-NeighborhoodNotFound = NeighbourhoodNotFoundError
+NeighborhoodNotFound = _NNFError

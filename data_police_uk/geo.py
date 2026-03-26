@@ -8,7 +8,7 @@ from data_police_uk.models.neighbourhood import BoundaryPoint
 
 if TYPE_CHECKING:
     import geopandas as gpd
-    from shapely.geometry import Point, Polygon
+    from shapely.geometry import Polygon
 
 
 def _require_geo() -> None:

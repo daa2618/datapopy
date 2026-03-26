@@ -1,172 +1,197 @@
 # datapopy
 
-`datapopy` is a Python wrapper for the public [data.police.uk](https://data.police.uk) API. It smooths over the raw HTTP interface so you can explore UK policing data - forces, neighbourhoods, crimes, and stop-and-search reports - without rebuilding the basics every time.
+`datapopy` is a Python wrapper for the public [data.police.uk](https://data.police.uk) API. It provides typed models, caching, rate limiting, sync + async clients, and a CLI for exploring UK policing data — forces, neighbourhoods, crimes, and stop-and-search reports.
 
 ## Features
-- Retrieve the catalogue of UK police forces and fuzzy-search by name or ID.
-- Query street-level crimes by category, coordinates, location IDs, or custom polygons.
-- Pull outcomes, stop-and-search data, and other time-bound datasets with consistent helpers.
-- Discover neighbourhood details including boundaries, priorities, police teams, and events.
-- Generate GeoDataFrames for neighbourhood boundaries when `geopandas` is available.
+- **Typed responses** — Pydantic v2 models with IDE autocomplete and validation
+- **Sync + async clients** — `PoliceClient` and `AsyncPoliceClient`
+- **Built-in caching** — SQLite disk cache (24h TTL) to avoid repeated API calls
+- **Rate limiting** — Token-bucket limiter (15 req/s default) to respect API limits
+- **CLI tool** — Query data from the command line: `datapopy forces list`
+- **Fuzzy search** — Find forces, neighbourhoods, and crime categories by partial name
+- **Geospatial** — Generate GeoDataFrames from boundary data (optional `geopandas`)
+- **Backward compatible** — v1 class imports still work (with deprecation warnings)
 
 ## Requirements
-- Python 3.8 or newer
-- Core dependency: `requests` (installed automatically)
-- Optional: `pandas`/`matplotlib` for analysis and plotting, `geopandas`/`shapely` for spatial workflows
+- Python 3.12+
+- Core dependencies (installed automatically): `httpx`, `pydantic`, `click`
 
 ## Installation
+
+```bash
+pip install datapopy                    # Core only
+pip install datapopy[geo]               # + geopandas, shapely
+pip install datapopy[scraping]          # + selenium, beautifulsoup4
+pip install datapopy[fuzzy]             # + nltk (Snowball stemmer)
+pip install datapopy[all]               # Everything
+```
 
 ### From source
 ```bash
 git clone https://github.com/daa2618/datapopy.git
 cd datapopy
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
-source .venv/bin/activate
-pip install -e .
-```
-
-### From PyPI
-The project is preparing for an initial release. Once published you will be able to run:
-```bash
-pip install datapopy
+poetry install --all-extras
 ```
 
 ## Quickstart
+
 ```python
-from data_police_uk.datapopy import DataPoliceUK
+from data_police_uk import PoliceClient
 
-client = DataPoliceUK()
-forces = client.LIST_OF_FORCES
+client = PoliceClient()
 
+# List all forces
+forces = client.forces.list()
 print(f"{len(forces)} police forces found")
-print(forces[0])
+print(forces[0].name)  # "Avon and Somerset Constabulary"
+
+# Fuzzy search
+met = client.forces.search("metropolitan")
 ```
-`LIST_OF_FORCES` returns a list of dictionaries with `id`/`name` keys that can be passed to the specialist helpers below.
 
 ## Working with crime data
+
 ```python
-from data_police_uk.datapopy import CrimesData
+from data_police_uk import PoliceClient
 
-crimes = CrimesData()
+client = PoliceClient()
 
-# Fetch shoplifting incidents around Leicester in January 2024
-shoplifting = crimes.get_street_level_crimes_by_type(
-    crime_id="shoplifting",
+# Street-level crimes around Leicester, January 2024
+crimes = client.crimes.street_level(
+    "shoplifting",
     lat=52.629729,
     lng=-1.131592,
-    year="2024",
-    month="01",
+    date="2024-01",
 )
 
-# Fetch all available street-level crimes for the same point
-all_crimes = crimes.get_all_street_level_crimes(
-    lat=52.629729,
-    lng=-1.131592,
-    year="2024",
-    month="01",
-)
+for crime in crimes:
+    print(f"{crime.category} at {crime.location.street.name}")
 
-# Use a bounding box (poly) if you need a custom polygon
-poly = [
-    "52.636,-1.135",
-    "52.636,-1.120",
-    "52.622,-1.120",
-    "52.622,-1.135",
-]
-crimes_in_area = crimes.get_all_street_level_crimes(bounding_box=poly)
+# All crime categories
+categories = client.crimes.categories()
+
+# Outcomes at a location
+outcomes = client.crimes.outcomes(lat=51.5, lng=-0.1, date="2024-01")
 ```
 
-`CrimesData` exposes additional helpers for outcomes, available datasets, and crime categories. Consult the inline docstrings for more options.
-
 ## Exploring neighbourhoods
+
 ```python
-from data_police_uk.datapopy import Neighborhoods
+from data_police_uk import PoliceClient
 
-met = Neighborhoods("metropolitan")
+client = PoliceClient()
 
-# List neighbourhoods served by the Metropolitan Police
-neighbourhoods = met.ALL_NEIGHBORHOOD_IDS_AND_NAMES
+# List neighbourhoods for Metropolitan Police
+hoods = client.neighbourhoods.list("metropolitan")
 
-# Fetch detailed information and priorities
-kensington = met.get_specific_neighborhood_info("EA0201")
-priority_items = met.get_neighborhood_priorities("EA0201")
+# Get boundary coordinates
+boundary = client.neighbourhoods.boundary("metropolitan", hoods[0].id)
 
-# Convert all neighbourhood polygons to a GeoDataFrame (requires geopandas)
-gdf = met.POLICE_FORCE_BOUNDARY
+# Convert to GeoDataFrame (requires pip install datapopy[geo])
+from data_police_uk.geo import boundary_to_polygon
+polygon = boundary_to_polygon(boundary)
 ```
 
 ## Stop and search data
-```python
-from data_police_uk.datapopy import StopAndSearches
 
-stop_search = StopAndSearches()
-march_stops = stop_search.get_stop_searches_for_coords(
-    lat=52.629729,
-    lng=-1.131592,
-    year="2024",
-    month="03",
-)
+```python
+from data_police_uk import PoliceClient
+
+client = PoliceClient()
+
+stops = client.stop_search.by_area(lat=52.629729, lng=-1.131592, date="2024-03")
+for stop in stops:
+    print(f"{stop.type}: {stop.object_of_search} ({stop.outcome})")
 ```
 
-## Example: Visualise crime counts
+## Async usage
+
 ```python
-import pandas as pd
-import matplotlib.pyplot as plt
+import asyncio
+from data_police_uk import AsyncPoliceClient
 
-from data_police_uk.datapopy import CrimesData
+async def main():
+    async with AsyncPoliceClient() as client:
+        forces = await client.forces.list()
+        print(f"{len(forces)} forces")
 
-crimes = CrimesData()
-data = crimes.get_all_street_level_crimes(
-    lat=51.5074,
-    lng=-0.1278,
-    year="2024",
-    month="01",
-)
-
-df = pd.DataFrame(data)
-df["category"].value_counts().sort_values().plot.barh(title="London crimes (Jan 2024)")
-plt.tight_layout()
-plt.show()
+asyncio.run(main())
 ```
-This example assumes `pandas` and `matplotlib` are installed in your environment.
+
+## CLI
+
+```bash
+datapopy forces list
+datapopy forces get metropolitan
+datapopy crimes street --lat 51.5 --lng -0.1 --date 2024-01
+datapopy crimes categories
+datapopy neighbourhoods list metropolitan
+datapopy stop-search by-area --lat 51.5 --lng -0.1
+datapopy availability
+datapopy cache clear --older-than 7d
+
+# Output formats
+datapopy -o csv forces list
+datapopy -o table forces list
+```
 
 ## API coverage
 
-| Endpoint | Purpose |
+| Endpoint | Client Method |
 | --- | --- |
-| `/forces` | List all police forces |
-| `/forces/{id}` | Retrieve information about a single force |
-| `/crimes-street/{crime-id}` | Retrieve crimes by category, coordinates, or polygon |
-| `/outcomes-at-location` | Retrieve street-level outcomes |
-| `/stops-street` | Retrieve stop-and-search reports |
-| `/{force}/neighbourhoods` | List neighbourhoods served by a force |
-| `/{force}/neighbourhoods/{id}` | Retrieve details, priorities, personnel, and boundary geometry |
+| `/forces` | `client.forces.list()` |
+| `/forces/{id}` | `client.forces.get(id)` |
+| `/forces/{id}/people` | `client.forces.senior_officers(id)` |
+| `/crime-categories` | `client.crimes.categories()` |
+| `/crimes-street/{id}` | `client.crimes.street_level(category, ...)` |
+| `/crimes-at-location` | `client.crimes.at_location(...)` |
+| `/crimes-no-location` | `client.crimes.no_location(category, force)` |
+| `/outcomes-at-location` | `client.crimes.outcomes(...)` |
+| `/outcomes-for-crime/{id}` | `client.crimes.outcome_for_crime(id)` |
+| `/crime-last-updated` | `client.crimes.last_updated()` |
+| `/{force}/neighbourhoods` | `client.neighbourhoods.list(force)` |
+| `/{force}/{id}` | `client.neighbourhoods.get(force, id)` |
+| `/{force}/{id}/boundary` | `client.neighbourhoods.boundary(force, id)` |
+| `/{force}/{id}/people` | `client.neighbourhoods.team(force, id)` |
+| `/{force}/{id}/events` | `client.neighbourhoods.events(force, id)` |
+| `/{force}/{id}/priorities` | `client.neighbourhoods.priorities(force, id)` |
+| `/locate-neighbourhood` | `client.neighbourhoods.locate(lat, lng)` |
+| `/stops-street` | `client.stop_search.by_area(...)` |
+| `/stops-at-location` | `client.stop_search.at_location(id)` |
+| `/stops-no-location` | `client.stop_search.no_location(force)` |
+| `/stops-force` | `client.stop_search.by_force(force)` |
+| `/crimes-street-dates` | `client.availability()` |
 
-Refer to the official docs for the full API surface: <https://data.police.uk/docs/>
+## Upgrading from v1
+
+v1 imports still work but emit deprecation warnings:
+
+```python
+# v1 (deprecated)
+from data_police_uk.datapopy import CrimesData
+crimes = CrimesData()
+data = crimes.get_all_street_level_crimes(lat=51.5, lng=-0.1)  # returns list[dict]
+
+# v2 (recommended)
+from data_police_uk import PoliceClient
+client = PoliceClient()
+data = client.crimes.street_level(lat=51.5, lng=-0.1)  # returns list[Crime]
+```
 
 ## Development
-- Install dependencies with `pip install -e .[dev]` when development extras are published, or manually add the tools from `pyproject.toml`.
-- Run the test suite (when available) with `pytest`.
-- Use a virtual environment to avoid polluting your global Python installation.
 
-## Contributing
-Contributions are very welcome. Helpful ways to get involved:
-- Report bugs or feature requests through GitHub Issues.
-- Improve documentation and examples.
-- Add or expand tests to cover new API endpoints.
-- Extend coverage to additional datasets (e.g. priorities, senior staff, stop-and-search outcomes).
-
-Please open a pull request once your change is ready.
+```bash
+poetry install --all-extras
+poetry run pytest tests/ -v           # 83 tests
+poetry run ruff check data_police_uk/
+```
 
 ## FAQ
-**Do I need an API key?**  
+**Do I need an API key?**
 No. The [data.police.uk](https://data.police.uk) API is open and does not require authentication.
 
-**Is this an official wrapper?**  
-Not currently. `datapopy` is a community project that builds on top of the public API.
+**Is this an official wrapper?**
+No. `datapopy` is a community project that builds on top of the public API.
 
 ## License
 This project is distributed under the [MIT License](LICENSE).
