@@ -2,7 +2,7 @@
 name = "datapopy"
 version = "0.1.0"
 description = "A Python wrapper for working with data.police.uk API easily and reliably."
-authors = ["Dev A anand26dev@gmail.com"]
+authors = ["Dev A"]
 license = "MIT"
 readme = "README.md"
 homepage = "https://github.com/daa2618/datapopy"
